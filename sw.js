@@ -1,8 +1,30 @@
-const VERSION = 'tizhou-web-2.1.5-download-shortcut';
+const VERSION = 'tizhou-web-2.1.6-callback-sw';
 const APP_SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const INDEX_URL = new URL('./index.html', self.location.href).href;
+
+function serveAppShell() {
+  return caches.match(INDEX_URL).then(cached => {
+    if (cached) return cached;
+    return fetch(INDEX_URL).then(response => {
+      if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
+        const copy = response.clone();
+        caches.open(VERSION).then(cache => cache.put(INDEX_URL, copy));
+      }
+      return response;
+    });
+  });
+}
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(VERSION)
+      .then(cache => Promise.all(APP_SHELL.map(path =>
+        fetch(new Request(path, { cache: 'reload' }))
+          .catch(() => fetch(path))
+          .then(res => { if (res && res.ok) return cache.put(path, res); })
+      )))
+      .then(() => self.skipWaiting())
+  );
 });
 self.addEventListener('activate', event => {
   event.waitUntil(Promise.all([
@@ -18,13 +40,22 @@ self.addEventListener('fetch', event => {
   if (url.pathname.endsWith('.shortcut')) return;
   // Network-first for app shell so online refreshes immediately pick up updates,
   // while falling back to the cached copy when offline.
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' || req.destination === 'document') {
+    // AI shortcut x-callback-url responses carry long `result` payloads in the query string,
+    // which exceed GitHub Pages' ~8KB Request-URI limit (HTTP 414 Error: URI Too Long).
+    // Serve the clean app shell locally so window.location.search stays intact for app.js
+    // without ever sending the long query string to the remote server.
+    if (url.searchParams.has('aiCallback') || req.url.length > 2048) {
+      event.respondWith(serveAppShell());
+      return;
+    }
     event.respondWith(fetch(req).then(response => {
+      if (response.status === 414) return serveAppShell();
       if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
-        const copy = response.clone(); caches.open(VERSION).then(cache => cache.put('./index.html', copy));
+        const copy = response.clone(); caches.open(VERSION).then(cache => cache.put(INDEX_URL, copy));
       }
       return response;
-    }).catch(() => caches.match('./index.html')));
+    }).catch(() => serveAppShell()));
   } else {
     event.respondWith(fetch(req).then(response => {
       if (response.ok) {
