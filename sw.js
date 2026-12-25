@@ -1,4 +1,4 @@
-const VERSION = 'tizhou-web-2.1.1-shortcuts';
+const VERSION = 'tizhou-web-2.1.2-direct-text';
 const APP_SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
