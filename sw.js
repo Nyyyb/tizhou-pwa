@@ -1,4 +1,4 @@
-const VERSION = 'tizhou-web-2.1.0-ai-jobs';
+const VERSION = 'tizhou-web-2.1.1-shortcuts';
 const APP_SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
