@@ -1,4 +1,4 @@
-const VERSION = 'tizhou-web-2.1.6-callback-sw';
+const VERSION = 'tizhou-web-2.1.7-range-study';
 const APP_SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const INDEX_URL = new URL('./index.html', self.location.href).href;
 
