@@ -1,4 +1,4 @@
-const VERSION = 'tizhou-web-2.1.3-import-scheme';
+const VERSION = 'tizhou-web-2.1.4-netfirst';
 const APP_SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -15,7 +15,9 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache a user-supplied file, a POST or a third-party AI conversation.
+  if (url.pathname.endsWith('.shortcut')) return;
+  // Network-first for app shell so online refreshes immediately pick up updates,
+  // while falling back to the cached copy when offline.
   if (req.mode === 'navigate') {
     event.respondWith(fetch(req).then(response => {
       if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
@@ -24,11 +26,11 @@ self.addEventListener('fetch', event => {
       return response;
     }).catch(() => caches.match('./index.html')));
   } else {
-    event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(response => {
+    event.respondWith(fetch(req).then(response => {
       if (response.ok) {
         const copy = response.clone(); caches.open(VERSION).then(cache => cache.put(req, copy));
       }
       return response;
-    })));
+    }).catch(() => caches.match(req)));
   }
 });
